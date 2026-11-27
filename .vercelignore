@@ -1,0 +1,3 @@
+node_modules
+dist
+wasm/pitch/target
