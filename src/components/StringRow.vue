@@ -35,12 +35,15 @@ function centsClass(i: number): string {
 </script>
 
 <template>
-  <div class="flex flex-wrap justify-center gap-2">
+  <div
+    class="mx-auto grid w-full max-w-md gap-1.5"
+    :style="{ gridTemplateColumns: `repeat(${strings.length}, minmax(0, 1fr))` }"
+  >
     <button
       v-for="s in strings"
       :key="s.index"
       type="button"
-      class="relative flex h-[4.5rem] min-w-14 flex-col items-center justify-center gap-1 rounded-2xl border-2 px-2 transition-all active:scale-95"
+      class="relative flex h-[4.5rem] min-w-0 flex-col items-center justify-center gap-1 rounded-2xl border-2 px-1 transition-all active:scale-95"
       :class="[
         active === s.index
           ? 'border-primary bg-primary/10 text-primary shadow-lg shadow-primary/20'
