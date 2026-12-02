@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accordatore — a tuner for guitar, bass and ukulele that runs in your browser</title>
+<meta name="description" content="Accordatore is a free tuner for guitar, bass, ukulele, violin, mandolin and banjo, plus a chromatic mode. It runs in the browser, works offline and installs as an app. Pitch detection is written in Rust and compiled to WebAssembly.">
+<meta property="og:title" content="Accordatore">
+<meta property="og:description" content="A tuner for guitar, bass, ukulele and more that runs in your browser, works offline and installs as an app.">
+<meta property="og:image" content="https://sdiricco.github.io/accordatore/assets/tuning-dark.jpg">
+<link rel="icon" href="assets/icon.png">
+<style>
+  :root {
+    --bg: #f6f6f6; --card: #ffffff; --text: #1a1a1a; --muted: #6e6e6e; --line: rgba(0,0,0,.1);
+    --accent: #1a1a1a; --accent-text: #ffffff; --soft: rgba(0,0,0,.05); --code: rgba(0,0,0,.06);
+    --green: #16a34a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #141518; --card: #1f2126; --text: #f2f2f2; --muted: #9a9a9a; --line: rgba(255,255,255,.12);
+            --accent: #f2f2f2; --accent-text: #1a1a1a; --soft: rgba(255,255,255,.06); --code: rgba(255,255,255,.08);
+            --green: #4ade80; }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Ubuntu, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased; }
+  a { color: inherit; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 22px 0; flex-wrap: wrap; gap: 10px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; text-decoration: none; letter-spacing: -.01em; }
+  .brand img { width: 30px; height: 30px; border-radius: 7px; }
+  nav a { text-decoration: none; color: var(--muted); margin-left: 22px; font-size: 15px; }
+  nav a:first-child { margin-left: 0; }
+  nav a:hover { color: var(--text); }
+  .hero { padding: 40px 0 28px; text-align: center; }
+  .hero h1 { font-size: clamp(34px, 6vw, 56px); line-height: 1.08; letter-spacing: -.025em; margin: 0 0 18px; font-weight: 700; }
+  .hero h1 em { font-style: normal; color: var(--green); }
+  .hero p.lead { font-size: clamp(17px, 2.2vw, 21px); color: var(--muted); max-width: 680px; margin: 0 auto 30px; }
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; align-items: center; }
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 10px; font-weight: 600; text-decoration: none;
+         border: 1px solid var(--line); background: var(--card); color: var(--text); font-size: 15px; }
+  .btn.primary { background: var(--accent); color: var(--accent-text); border-color: transparent; }
+  .btn:hover { filter: brightness(.97); }
+  .sub { font-size: 13px; color: var(--muted); margin-top: 12px; }
+  .sub a { color: var(--muted); }
+  /* Three phone screenshots side by side; a swipeable row on narrow screens. */
+  .phones { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; max-width: 820px; margin: 44px auto 0; }
+  .phone { margin: 0; }
+  .phone img { display: block; width: 100%; height: auto; border-radius: 26px; border: 1px solid var(--line);
+               box-shadow: 0 30px 70px rgba(0,0,0,.22); background: #0b1220; }
+  .phone figcaption { color: var(--muted); font-size: 14px; margin-top: 12px; }
+  @media (max-width: 640px) {
+    .phones { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 72%; overflow-x: auto;
+              scroll-snap-type: x mandatory; padding: 0 4px 24px; margin-left: -24px; margin-right: -24px; padding-left: 24px; padding-right: 24px; }
+    .phone { scroll-snap-align: center; }
+  }
+  section { padding: 64px 0 0; }
+  h2 { font-size: 26px; letter-spacing: -.02em; margin: 0 0 8px; }
+  .kicker { color: var(--muted); margin: 0 0 28px; font-size: 17px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; }
+  .card h3 { margin: 0 0 6px; font-size: 16px; }
+  .card p { margin: 0; color: var(--muted); font-size: 15px; }
+  pre, code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 13.5px; }
+  code { background: var(--code); padding: 1px 5px; border-radius: 5px; }
+  .caption { color: var(--muted); font-size: 14px; margin: 10px 2px 0; }
+  .numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+  .num { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 22px; }
+  .num b { display: block; font-size: 30px; letter-spacing: -.02em; }
+  .num span { color: var(--muted); font-size: 14px; }
+  .flow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 22px 0 0; font-size: 14px; }
+  .flow span { background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; }
+  .flow i { color: var(--muted); font-style: normal; }
+  .table-scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; }
+  td, th { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; }
+  td:first-child { white-space: nowrap; font-weight: 500; }
+  td:last-child { color: var(--muted); }
+  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+  .honest { border-left: 3px solid var(--line); padding-left: 18px; color: var(--muted); }
+  .honest li { margin: 6px 0; }
+  .honest strong { color: var(--text); }
+  footer { margin-top: 72px; padding: 28px 0 44px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; display: flex; flex-wrap: wrap; gap: 8px 22px; justify-content: space-between; }
+  footer a { color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="brand" href="#"><img src="assets/icon.png" alt="">Accordatore</a>
+    <nav>
+      <a href="#features">Features</a>
+      <a href="#how">How it works</a>
+      <a href="#install">Install</a>
+      <a href="https://github.com/sdiricco/accordatore">GitHub</a>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <h1>Tune up in the browser.<br><em>No app store needed.</em></h1>
+    <p class="lead">Accordatore is a tuner for guitar, bass, ukulele, violin, mandolin and banjo, with a chromatic mode for everything else. Open the link, allow the microphone and play. It works offline and installs on your phone like an app. Free, no account, no ads.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://accordatore.vercel.app">Open the tuner</a>
+      <a class="btn" href="#install">Install as an app</a>
+    </div>
+    <p class="sub">Any modern browser · Android, iPhone and desktop · Italian interface</p>
+
+    <div class="phones">
+      <figure class="phone">
+        <img src="assets/tuning-dark.jpg" alt="Guitar in standard tuning: the D string is 12 cents sharp, low E and A already ticked" width="750" height="1624">
+        <figcaption>It finds the string you play.</figcaption>
+      </figure>
+      <figure class="phone">
+        <img src="assets/in-tune-dark.jpg" alt="The D string in tune: green needle at zero and a tick on the string" width="750" height="1624">
+        <figcaption>Green and ticked when it is in tune.</figcaption>
+      </figure>
+      <figure class="phone">
+        <img src="assets/bass-light.jpg" alt="Five-string bass in light mode: low B at 30.6 Hz, 15 cents flat" width="750" height="1624" loading="lazy">
+        <figcaption>Down to the low B of a 5-string bass.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="features">
+    <h2>Just tune.</h2>
+    <p class="kicker">Pick your instrument, play a string, follow the needle.</p>
+    <div class="grid">
+      <div class="card"><h3>Eight instruments, 23 tunings</h3><p>Guitar (6 and 7 strings), 4- and 5-string bass, ukulele, violin, mandolin and banjo. Standard, Drop D, DADGAD, open tunings, low G, baritone and more. Chromatic mode for anything else.</p></div>
+      <div class="card"><h3>Finds the string by itself</h3><p>In automatic mode it picks the string closest to what you play and stays on it. Tap a string to lock it and tune that one only.</p></div>
+      <div class="card"><h3>No octave jumps</h3><p>On low strings a phone hears the second harmonic louder than the note itself. The detector checks for that and reports the real note, not the one an octave up.</p></div>
+      <div class="card"><h3>A steady needle</h3><p>Readings are filtered before they reach the needle, and a new note has to be confirmed before it replaces the old one. A string wobbling by ±6 cents moves the needle by about ±2.</p></div>
+      <div class="card"><h3>Follows the note as it fades</h3><p>A new note needs a clear, loud signal; a note already playing is followed until it dies away, even when it gets quiet. The last reading stays on screen, dimmed, for a few seconds.</p></div>
+      <div class="card"><h3>Every string at a glance</h3><p>Each string shows how far off it was last time you played it. It gets a tick when it stays within ±5 cents, and loses it if it drifts again.</p></div>
+      <div class="card"><h3>Your pitch, your names</h3><p>Calibrate A4 from 415 to 466 Hz, with one-tap 432, 440 and 442. Note names as Do Re Mi or C D E. Prefer tuning by ear? Tap Ascolta to hear the target note.</p></div>
+      <div class="card"><h3>Works offline</h3><p>After the first visit everything is cached, the WebAssembly module included. Install it to the home screen and it opens like any other app. The screen stays on while you tune.</p></div>
+      <div class="card"><h3>Nothing leaves your phone</h3><p>The microphone is analysed on the device. No audio is sent anywhere, there is no account and no tracking.</p></div>
+    </div>
+  </section>
+
+  <section id="how">
+    <h2>Rust in the browser.</h2>
+    <p class="kicker">Pitch detection is written in Rust and compiled to WebAssembly with SIMD. The interface is Vue 3, PrimeVue and Tailwind.</p>
+    <div class="numbers">
+      <div class="num"><b>&lt; 1 cent</b><span>error in tests from 31 Hz (low B of a bass) to 660 Hz (high E of a violin)</span></div>
+      <div class="num"><b>~0.6 ms</b><span>per analysis in the bass range on a laptop, ~0.1 ms for guitar; about 30 analyses per second</span></div>
+      <div class="num"><b>26 kB</b><span>for the WebAssembly module, 11 kB compressed</span></div>
+      <div class="num"><b>~0.1 s</b><span>to switch to a new string; ~0.4 s to tick a string that is in tune</span></div>
+    </div>
+    <div class="flow" aria-label="Signal path">
+      <span>Microphone, voice processing off</span><i>→</i>
+      <span>Band-pass for the instrument</span><i>→</i>
+      <span>YIN in Rust / WASM</span><i>→</i>
+      <span>Octave check</span><i>→</i>
+      <span>Stabiliser</span><i>→</i>
+      <span>Needle and strings</span>
+    </div>
+    <p class="caption" style="margin-top:14px">The browser's echo cancellation, noise suppression and automatic gain are switched off: they are made for voice and bend the pitch. The search range follows the instrument, which rules out most wrong octaves before the detector even starts. Timings and accuracy come from synthetic test signals.</p>
+  </section>
+
+  <section id="instruments">
+    <h2>Instruments and tunings</h2>
+    <p class="kicker">Strings are listed from the lowest to the highest, as on the instrument.</p>
+    <div class="table-scroll">
+      <table>
+        <tr><th>Instrument</th><th>Tunings</th></tr>
+        <tr><td>Guitar</td><td>Standard, Drop D, half step down, whole step down, Drop C, DADGAD, Open G, Open D, Open E</td></tr>
+        <tr><td>7-string guitar</td><td>Standard (B E A D G B E)</td></tr>
+        <tr><td>Bass, 4 strings</td><td>Standard, Drop D, half step down</td></tr>
+        <tr><td>Bass, 5 strings</td><td>Standard with low B, high C</td></tr>
+        <tr><td>Ukulele</td><td>Standard (high G), low G, D tuning, baritone</td></tr>
+        <tr><td>Violin, mandolin</td><td>Standard (G D A E)</td></tr>
+        <tr><td>Banjo, 5 strings</td><td>Open G, double C</td></tr>
+        <tr><td>Chromatic</td><td>Any note, for any instrument</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <section id="install">
+    <h2>Install</h2>
+    <p class="kicker">Nothing to download from a store. Open <a href="https://accordatore.vercel.app">accordatore.vercel.app</a>, then:</p>
+    <div class="steps">
+      <div class="card"><h3>Android</h3><p>Chrome offers to install the app, or tap the download icon at the top of the tuner. You can also use the menu → <em>Install app</em>.</p></div>
+      <div class="card"><h3>iPhone and iPad</h3><p>In Safari, tap Share → <em>Add to Home Screen</em>. It opens full screen, without the browser bar.</p></div>
+      <div class="card"><h3>Desktop</h3><p>In Chrome or Edge, click the install icon in the address bar. Any other browser works fine in a normal tab.</p></div>
+    </div>
+    <p class="caption">The first time, the browser asks for the microphone. Updates install themselves: when a new version is ready the app shows an <em>Aggiorna</em> button.</p>
+
+    <div style="height:28px"></div>
+    <h2 style="font-size:20px">The honest part</h2>
+    <ul class="honest">
+      <li><strong>The interface is in Italian.</strong> Note names can be switched to C D E, but labels and hints stay in Italian for now.</li>
+      <li><strong>Phone microphones are weak on very low notes.</strong> For the low E of a bass or the low B of a 5-string, hold the phone close to the instrument.</li>
+      <li><strong>The numbers above come from synthetic signals.</strong> A real room, a cheap microphone and old strings add their own noise; expect the needle to move a little more.</li>
+      <li><strong>No custom tunings</strong> and no strobe mode yet.</li>
+      <li><strong>On iPhone</strong> there is no vibration when a string is ticked: Safari does not support it.</li>
+      <li><strong>This is a young project</strong>, built to tune the instruments at home. Bug reports are very welcome.</li>
+    </ul>
+  </section>
+
+  <footer>
+    <span>Accordatore · made by <a href="https://github.com/sdiricco">Simone Di Ricco</a></span>
+    <span><a href="https://accordatore.vercel.app">Open the tuner</a> · <a href="https://github.com/sdiricco/accordatore">Source</a> · <a href="https://github.com/sdiricco/accordatore/issues">Issues</a></span>
+  </footer>
+</div>
+</body>
+</html>
