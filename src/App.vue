@@ -13,6 +13,13 @@ import { useRegisterSW } from 'virtual:pwa-register/vue'
 import LedMeter from './components/LedMeter.vue'
 import NoteRuler from './components/NoteRuler.vue'
 import NoteLabel from './components/NoteLabel.vue'
+import InstrumentIcon from './components/InstrumentIcon.vue'
+import IconChevronDown from '~icons/lucide/chevron-down'
+import IconChevronRight from '~icons/lucide/chevron-right'
+import IconMic from '~icons/lucide/mic'
+import IconLoader from '~icons/lucide/loader-circle'
+import IconSliders from '~icons/lucide/sliders-horizontal'
+import IconVolume from '~icons/lucide/volume-2'
 import StringRow, { type StringInfo } from './components/StringRow.vue'
 import { useTuner } from './composables/useTuner'
 import { useReferenceTone } from './composables/useReferenceTone'
@@ -210,7 +217,7 @@ function playReference() {
 }
 
 const modeOptions = [
-  { label: 'Automatico', value: 'auto', icon: 'pi pi-sparkles' },
+  { label: 'Auto', value: 'auto', icon: 'pi pi-sparkles' },
   { label: 'Manuale', value: 'manual', icon: 'pi pi-hand-pointer' },
 ]
 
@@ -239,20 +246,21 @@ async function install() {
 <template>
   <Toast position="top-center" />
 
-  <div class="mx-auto flex h-dvh max-w-md flex-col overflow-hidden">
+  <div class="flex h-dvh flex-col">
+    <div class="mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col overflow-y-auto">
     <!-- Barra superiore -->
-    <header class="flex items-center justify-between gap-2 px-4 pt-[max(0.75rem,env(safe-area-inset-top))]">
+    <header class="flex shrink-0 items-center justify-between gap-2 px-4 pt-[max(0.75rem,env(safe-area-inset-top))]">
       <button
         type="button"
         class="flex min-w-0 items-center gap-2 rounded-2xl border border-[var(--tn-chip-line)] bg-[var(--tn-chip)] py-1.5 pr-3 pl-2.5"
         @click="instrumentOpen = true"
       >
-        <span class="text-lg" aria-hidden="true">{{ instrument.icon }}</span>
+        <InstrumentIcon :instrument="instrument.id" class="size-7 shrink-0" />
         <span class="flex min-w-0 flex-col text-left leading-tight">
           <span class="truncate text-sm font-semibold">{{ instrument.label }}</span>
           <span class="truncate text-[11px] text-[var(--tn-muted)]">{{ tuning?.label ?? 'Tutte le note' }}</span>
         </span>
-        <i class="pi pi-chevron-down ml-1 text-[10px] text-[var(--tn-muted)]" />
+        <IconChevronDown class="ml-1 size-4 shrink-0 text-[var(--tn-muted)]" aria-hidden="true" />
       </button>
       <div class="flex shrink-0 items-center gap-1">
         <Button
@@ -271,14 +279,14 @@ async function install() {
           aria-label="Calibrazione e impostazioni"
           @click="settingsOpen = true"
         >
-          La {{ a4 }} <i class="pi pi-chevron-right text-[9px]" />
+          La {{ a4 }} <IconChevronRight class="size-3.5" aria-hidden="true" />
         </button>
       </div>
     </header>
 
     <!-- Display -->
     <main
-      class="flex flex-1 flex-col justify-center px-4"
+      class="flex min-h-56 flex-1 flex-col justify-center px-4"
       :class="{ 'cursor-pointer': !tuner.listening.value }"
       @click="!tuner.listening.value && tuner.start()"
     >
@@ -286,7 +294,7 @@ async function install() {
         <span class="justify-self-center text-[1.9rem] font-medium text-[var(--tn-muted)]">
           <NoteLabel v-if="prevNote" :name="prevNote" />
         </span>
-        <span class="note-embossed text-[6.5rem] leading-none font-bold tracking-tight">
+        <span class="note-embossed text-[clamp(4rem,13dvh,6.5rem)] leading-none font-bold tracking-tight">
           <NoteLabel :name="displayNote ?? '–'" :octave="displayOctave" />
         </span>
         <span class="justify-self-center text-[1.9rem] font-medium text-[var(--tn-muted)]">
@@ -323,14 +331,14 @@ async function install() {
       </div>
     </main>
 
-    <NoteRuler :position="rulerPos" :notation="notation" :marks="strings.map((s) => s.midi)" :dim="cents === null || stale" />
+    <NoteRuler class="shrink-0" :position="rulerPos" :notation="notation" :marks="strings.map((s) => s.midi)" :dim="cents === null || stale" />
 
-    <Message v-if="tuner.error.value" severity="error" closable class="mx-4 mt-2" @close="tuner.error.value = null">
+    <Message v-if="tuner.error.value" severity="error" closable class="mx-4 mt-2 shrink-0" @close="tuner.error.value = null">
       {{ tuner.error.value }}
     </Message>
 
     <!-- Corde -->
-    <section v-if="!isChromatic" class="flex flex-col gap-2 px-4 pt-3 pb-8">
+    <section v-if="!isChromatic" class="flex shrink-0 flex-col gap-2 px-4 pt-3 pb-8">
       <div class="flex items-center justify-between gap-2">
         <SelectButton
           v-model="mode"
@@ -345,7 +353,9 @@ async function install() {
             <span>{{ option.label }}</span>
           </template>
         </SelectButton>
-        <Button icon="pi pi-volume-up" label="Ascolta" size="small" severity="secondary" text @click="playReference" />
+        <Button label="Ascolta" size="small" severity="secondary" text @click="playReference">
+          <template #icon><IconVolume class="size-4" aria-hidden="true" /></template>
+        </Button>
       </div>
       <StringRow
         :strings="strings"
@@ -355,17 +365,19 @@ async function install() {
         @select="selectString"
       />
     </section>
-    <p v-else class="px-4 pt-3 pb-8 text-center text-xs text-[var(--tn-muted)]">
+    <p v-else class="shrink-0 px-4 pt-3 pb-8 text-center text-xs text-[var(--tn-muted)]">
       Modalità cromatica: mostra la nota più vicina a quella suonata.
     </p>
+    </div>
 
-    <!-- Barra inferiore -->
+    <!-- Barra inferiore: sfondo a tutta larghezza, comandi centrati -->
     <nav
-      class="grid grid-cols-3 items-end border-t border-[var(--tn-chip-line)] bg-[var(--tn-bar)] px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+      class="shrink-0 border-t border-[var(--tn-chip-line)] bg-[var(--tn-bar)] pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
       aria-label="Comandi"
     >
+      <div class="mx-auto grid max-w-md grid-cols-3 items-end px-2">
       <button type="button" class="flex flex-col items-center gap-1 py-1 text-[11px] text-[var(--tn-muted)]" @click="instrumentOpen = true">
-        <i class="pi pi-th-large text-lg" />
+        <InstrumentIcon :instrument="instrument.id" class="size-6" />
         Strumento
       </button>
       <button
@@ -383,16 +395,18 @@ async function install() {
               : undefined
           "
         >
-          <i :class="tuner.starting.value ? 'pi pi-spin pi-spinner' : tuner.listening.value ? 'pi pi-microphone' : 'pi pi-microphone'" />
+          <IconLoader v-if="tuner.starting.value" class="size-6 animate-spin" aria-hidden="true" />
+          <IconMic v-else class="size-6" aria-hidden="true" />
         </span>
         <span :class="tuner.listening.value ? 'text-[var(--tn-green)]' : 'text-[var(--tn-text)]'">
           {{ tuner.listening.value ? 'In ascolto' : 'Accorda' }}
         </span>
       </button>
       <button type="button" class="flex flex-col items-center gap-1 py-1 text-[11px] text-[var(--tn-muted)]" @click="settingsOpen = true">
-        <i class="pi pi-sliders-h text-lg" />
+        <IconSliders class="size-6" aria-hidden="true" />
         Impostazioni
       </button>
+      </div>
     </nav>
   </div>
 
@@ -404,7 +418,7 @@ async function install() {
           v-for="i in INSTRUMENTS"
           :key="i.id"
           type="button"
-          class="flex flex-col items-center gap-1 rounded-xl border px-2 py-3 text-xs transition-colors"
+          class="flex flex-col items-center gap-1.5 rounded-xl border px-2 py-3 text-xs transition-colors"
           :class="
             i.id === instrumentId
               ? 'border-[var(--tn-text)] bg-[var(--tn-chip)] font-semibold'
@@ -412,7 +426,7 @@ async function install() {
           "
           @click="chooseInstrument(i.id)"
         >
-          <span class="text-xl" aria-hidden="true">{{ i.icon }}</span>
+          <InstrumentIcon :instrument="i.id" class="size-9" />
           {{ i.label }}
         </button>
       </div>

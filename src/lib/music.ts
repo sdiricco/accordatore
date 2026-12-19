@@ -40,7 +40,6 @@ export interface Tuning {
 export interface Instrument {
   id: string
   label: string
-  icon: string
   /** Vuoto = modalità cromatica (nessuna corda di riferimento). */
   tunings: Tuning[]
 }
@@ -49,7 +48,6 @@ export const INSTRUMENTS: Instrument[] = [
   {
     id: 'guitar',
     label: 'Chitarra',
-    icon: '🎸',
     tunings: [
       { id: 'standard', label: 'Standard', notes: ['E2', 'A2', 'D3', 'G3', 'B3', 'E4'] },
       { id: 'drop-d', label: 'Drop D', notes: ['D2', 'A2', 'D3', 'G3', 'B3', 'E4'] },
@@ -65,13 +63,11 @@ export const INSTRUMENTS: Instrument[] = [
   {
     id: 'guitar7',
     label: 'Chitarra 7 corde',
-    icon: '🎸',
     tunings: [{ id: 'standard', label: 'Standard', notes: ['B1', 'E2', 'A2', 'D3', 'G3', 'B3', 'E4'] }],
   },
   {
     id: 'bass',
     label: 'Basso 4 corde',
-    icon: '🎸',
     tunings: [
       { id: 'standard', label: 'Standard', notes: ['E1', 'A1', 'D2', 'G2'] },
       { id: 'drop-d', label: 'Drop D', notes: ['D1', 'A1', 'D2', 'G2'] },
@@ -81,7 +77,6 @@ export const INSTRUMENTS: Instrument[] = [
   {
     id: 'bass5',
     label: 'Basso 5 corde',
-    icon: '🎸',
     tunings: [
       { id: 'standard', label: 'Standard (Si basso)', notes: ['B0', 'E1', 'A1', 'D2', 'G2'] },
       { id: 'high-c', label: 'Do acuto', notes: ['E1', 'A1', 'D2', 'G2', 'C3'] },
@@ -90,7 +85,6 @@ export const INSTRUMENTS: Instrument[] = [
   {
     id: 'ukulele',
     label: 'Ukulele',
-    icon: '🪕',
     tunings: [
       { id: 'standard', label: 'Standard (Sol acuto)', notes: ['G4', 'C4', 'E4', 'A4'] },
       { id: 'low-g', label: 'Sol basso', notes: ['G3', 'C4', 'E4', 'A4'] },
@@ -101,25 +95,22 @@ export const INSTRUMENTS: Instrument[] = [
   {
     id: 'violin',
     label: 'Violino',
-    icon: '🎻',
     tunings: [{ id: 'standard', label: 'Standard', notes: ['G3', 'D4', 'A4', 'E5'] }],
   },
   {
     id: 'mandolin',
     label: 'Mandolino',
-    icon: '🪕',
     tunings: [{ id: 'standard', label: 'Standard', notes: ['G3', 'D4', 'A4', 'E5'] }],
   },
   {
     id: 'banjo',
     label: 'Banjo 5 corde',
-    icon: '🪕',
     tunings: [
       { id: 'open-g', label: 'Open G', notes: ['G4', 'D3', 'G3', 'B3', 'D4'] },
       { id: 'double-c', label: 'Double C', notes: ['G4', 'C3', 'G3', 'C4', 'D4'] },
     ],
   },
-  { id: 'chromatic', label: 'Cromatico', icon: '🎵', tunings: [] },
+  { id: 'chromatic', label: 'Cromatico', tunings: [] },
 ]
 
 /** Intervallo di ricerca del rilevatore per un insieme di corde. */
