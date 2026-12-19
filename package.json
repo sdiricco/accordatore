@@ -14,6 +14,7 @@
     "icons": "pwa-assets-generator"
   },
   "dependencies": {
+    "@fontsource/share-tech-mono": "5.3.1",
     "@primeuix/themes": "^2.0.3",
     "primeicons": "^7.0.0",
     "primevue": "^4.5.5",

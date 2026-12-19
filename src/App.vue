@@ -1,18 +1,18 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch, watchEffect } from 'vue'
 import Button from 'primevue/button'
-import Select from 'primevue/select'
 import SelectButton from 'primevue/selectbutton'
 import Drawer from 'primevue/drawer'
 import InputNumber from 'primevue/inputnumber'
 import ToggleSwitch from 'primevue/toggleswitch'
 import Message from 'primevue/message'
 import Toast from 'primevue/toast'
-import ProgressBar from 'primevue/progressbar'
 import { useToast } from 'primevue/usetoast'
 import { useRegisterSW } from 'virtual:pwa-register/vue'
 
-import TunerGauge from './components/TunerGauge.vue'
+import LedMeter from './components/LedMeter.vue'
+import NoteRuler from './components/NoteRuler.vue'
+import NoteLabel from './components/NoteLabel.vue'
 import StringRow, { type StringInfo } from './components/StringRow.vue'
 import { useTuner } from './composables/useTuner'
 import { useReferenceTone } from './composables/useReferenceTone'
@@ -39,9 +39,9 @@ const dark = usePersistentRef('tuner.dark', matchMedia('(prefers-color-scheme: d
 watchEffect(() => document.documentElement.classList.toggle('app-dark', dark.value))
 
 const settingsOpen = ref(false)
+const instrumentOpen = ref(false)
 
 // ---- Strumento e accordatura --------------------------------------------
-const instrumentOptions = INSTRUMENTS.map((i) => ({ label: `${i.icon}  ${i.label}`, value: i.id }))
 const instrument = computed(() => INSTRUMENTS.find((i) => i.id === instrumentId.value) ?? INSTRUMENTS[0]!)
 const tuningOptions = computed(() =>
   instrument.value.tunings.map((t) => ({
@@ -126,6 +126,53 @@ const displayNote = computed(() => (targetMidi.value === null ? null : noteName(
 const displayOctave = computed(() => (targetMidi.value === null ? null : noteOctave(targetMidi.value)))
 const targetFrequency = computed(() => (targetMidi.value === null ? null : midiToFreq(targetMidi.value, a4.value)))
 
+// ---- Presentazione -------------------------------------------------------
+const stale = computed(() => cents.value !== null && !tuner.fresh.value)
+const prevNote = computed(() => (targetMidi.value === null ? null : noteName(targetMidi.value - 1, notation.value)))
+const nextNote = computed(() => (targetMidi.value === null ? null : noteName(targetMidi.value + 1, notation.value)))
+
+/** Cent come sul display di un accordatore: +06, -12, 00. */
+const centsText = computed(() => {
+  if (cents.value === null) return '--'
+  const v = Math.round(cents.value)
+  return `${v > 0 ? '+' : v < 0 ? '-' : ''}${String(Math.abs(v)).padStart(2, '0')}`
+})
+
+const hint = computed(() => {
+  if (!tuner.listening.value) return 'Tocca il microfono per iniziare'
+  if (cents.value === null) return 'Suona una corda'
+  if (stale.value) return 'Ultima lettura · suona di nuovo'
+  if (Math.abs(cents.value) <= 5) return 'Intonata'
+  return cents.value < 0 ? 'Troppo bassa · tendi' : 'Troppo alta · allenta'
+})
+
+// Il righello resta sull'ultima nota letta, o sulla corda scelta.
+const rulerRest = ref(57)
+watch(detectedMidi, (m) => {
+  if (m !== null) rulerRest.value = m
+})
+watch(
+  () => (mode.value === 'manual' ? strings.value[selectedString.value]?.midi : undefined),
+  (m) => {
+    if (m !== undefined && detectedMidi.value === null) rulerRest.value = m
+  },
+  { immediate: true },
+)
+const rulerPos = computed(() => detectedMidi.value ?? rulerRest.value)
+
+function chooseInstrument(id: string) {
+  instrumentId.value = id
+  if (instrument.value.tunings.length <= 1) instrumentOpen.value = false
+}
+function chooseTuning(id: string) {
+  tuningId.value = id
+  instrumentOpen.value = false
+}
+function toggleListening() {
+  if (tuner.listening.value) tuner.stop()
+  else tuner.start()
+}
+
 // Stato di intonazione aggiornato a ogni analisi (non solo quando cambia il valore).
 // In cromatico la chiave è la nota, così il timer riparte a ogni nota nuova.
 const statusKey = computed(() =>
@@ -192,106 +239,98 @@ async function install() {
 <template>
   <Toast position="top-center" />
 
-  <div
-    class="mx-auto flex min-h-dvh max-w-md flex-col gap-5 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]"
-  >
-    <!-- Intestazione -->
-    <header class="flex items-center justify-between">
-      <div class="flex items-center gap-2.5">
-        <img src="/logo.svg" alt="" class="size-9" />
-        <div>
-          <h1 class="text-lg leading-tight font-bold">Accordatore</h1>
-          <p class="text-xs text-surface-500">La = {{ a4 }} Hz</p>
-        </div>
-      </div>
-      <div class="flex items-center gap-1">
+  <div class="mx-auto flex h-dvh max-w-md flex-col overflow-hidden">
+    <!-- Barra superiore -->
+    <header class="flex items-center justify-between gap-2 px-4 pt-[max(0.75rem,env(safe-area-inset-top))]">
+      <button
+        type="button"
+        class="flex min-w-0 items-center gap-2 rounded-2xl border border-[var(--tn-chip-line)] bg-[var(--tn-chip)] py-1.5 pr-3 pl-2.5"
+        @click="instrumentOpen = true"
+      >
+        <span class="text-lg" aria-hidden="true">{{ instrument.icon }}</span>
+        <span class="flex min-w-0 flex-col text-left leading-tight">
+          <span class="truncate text-sm font-semibold">{{ instrument.label }}</span>
+          <span class="truncate text-[11px] text-[var(--tn-muted)]">{{ tuning?.label ?? 'Tutte le note' }}</span>
+        </span>
+        <i class="pi pi-chevron-down ml-1 text-[10px] text-[var(--tn-muted)]" />
+      </button>
+      <div class="flex shrink-0 items-center gap-1">
         <Button
           v-if="installEvent"
           icon="pi pi-download"
           text
           rounded
+          size="small"
           aria-label="Installa app"
           v-tooltip.bottom="'Installa app'"
           @click="install"
         />
-        <Button icon="pi pi-cog" text rounded aria-label="Impostazioni" @click="settingsOpen = true" />
+        <button
+          type="button"
+          class="font-readout flex items-center gap-1 text-[11px] font-medium tracking-[0.12em] text-[var(--tn-text)] uppercase"
+          aria-label="Calibrazione e impostazioni"
+          @click="settingsOpen = true"
+        >
+          La {{ a4 }} <i class="pi pi-chevron-right text-[9px]" />
+        </button>
       </div>
     </header>
 
-    <!-- Strumento -->
-    <section class="grid grid-cols-1 gap-2 min-[400px]:grid-cols-2">
-      <Select
-        v-model="instrumentId"
-        :options="instrumentOptions"
-        option-label="label"
-        option-value="value"
-        aria-label="Strumento"
-        fluid
-      />
-      <Select
-        v-model="tuningId"
-        :options="tuningOptions"
-        option-label="label"
-        option-value="value"
-        :disabled="isChromatic"
-        :placeholder="isChromatic ? 'Tutte le note' : 'Accordatura'"
-        aria-label="Accordatura"
-        fluid
-      >
-        <template #option="{ option }">
-          <div class="flex flex-col">
-            <span>{{ option.label }}</span>
-            <span class="text-xs text-surface-500">{{ option.notes }}</span>
-          </div>
-        </template>
-      </Select>
-    </section>
-
-    <!-- Quadrante -->
-    <section
-      class="relative rounded-3xl border border-surface-200 bg-surface-50 px-4 pt-4 pb-5 dark:border-surface-800 dark:bg-surface-900"
+    <!-- Display -->
+    <main
+      class="flex flex-1 flex-col justify-center px-4"
+      :class="{ 'cursor-pointer': !tuner.listening.value }"
+      @click="!tuner.listening.value && tuner.start()"
     >
-      <TunerGauge
-        :cents="cents"
-        :note="displayNote"
-        :octave="displayOctave"
-        :frequency="tuner.frequency.value"
-        :target-frequency="targetFrequency"
-        :in-tune="inTune"
-        :stale="cents !== null && !tuner.fresh.value"
-      />
-      <ProgressBar
-        v-if="tuner.listening.value"
-        :value="Math.round(tuner.level.value * 100)"
-        :show-value="false"
-        class="mx-auto mt-4 !h-1 max-w-48"
-        aria-label="Livello microfono"
-      />
-
-      <div
-        v-if="!tuner.listening.value"
-        class="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-3xl bg-surface-50/80 backdrop-blur-sm dark:bg-surface-900/80"
-      >
-        <Button
-          label="Avvia accordatore"
-          icon="pi pi-microphone"
-          size="large"
-          rounded
-          :loading="tuner.starting.value"
-          @click="tuner.start"
-        />
-        <p class="max-w-60 text-center text-xs text-surface-500">
-          Serve il microfono. L'audio viene analizzato solo sul dispositivo.
-        </p>
+      <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2 transition-opacity" :class="{ 'opacity-40': stale }">
+        <span class="justify-self-center text-[1.9rem] font-medium text-[var(--tn-muted)]">
+          <NoteLabel v-if="prevNote" :name="prevNote" />
+        </span>
+        <span class="note-embossed text-[6.5rem] leading-none font-bold tracking-tight">
+          <NoteLabel :name="displayNote ?? '–'" :octave="displayOctave" />
+        </span>
+        <span class="justify-self-center text-[1.9rem] font-medium text-[var(--tn-muted)]">
+          <NoteLabel v-if="nextNote" :name="nextNote" />
+        </span>
       </div>
-    </section>
 
-    <Message v-if="tuner.error.value" severity="error" closable @close="tuner.error.value = null">
+      <LedMeter class="mt-5" :cents="cents" :in-tune="inTune || (cents !== null && Math.abs(cents) <= 5 && !stale)" :stale="stale" />
+
+      <div class="mt-3 text-center">
+        <div
+          class="font-readout text-[4.2rem] leading-none transition-colors"
+          :class="cents === null ? 'text-[var(--tn-muted)]' : stale ? 'text-[var(--tn-muted)]' : ''"
+        >
+          {{ centsText }}
+        </div>
+        <div
+          class="mt-2 text-sm font-medium"
+          :class="
+            cents === null || stale
+              ? 'text-[var(--tn-muted)]'
+              : Math.abs(cents) <= 5
+                ? 'text-[var(--tn-green)]'
+                : 'text-[var(--tn-needle)]'
+          "
+        >
+          <i v-if="inTune && !stale" class="pi pi-check-circle mr-1 text-xs" />{{ hint }}
+        </div>
+        <div class="font-readout mt-1.5 h-4 text-[11px] text-[var(--tn-muted)]">
+          <template v-if="tuner.frequency.value && targetFrequency">
+            {{ tuner.frequency.value.toFixed(1) }} Hz → {{ targetFrequency.toFixed(1) }} Hz
+          </template>
+        </div>
+      </div>
+    </main>
+
+    <NoteRuler :position="rulerPos" :notation="notation" :marks="strings.map((s) => s.midi)" :dim="cents === null || stale" />
+
+    <Message v-if="tuner.error.value" severity="error" closable class="mx-4 mt-2" @close="tuner.error.value = null">
       {{ tuner.error.value }}
     </Message>
 
     <!-- Corde -->
-    <section v-if="!isChromatic" class="flex flex-col gap-3">
+    <section v-if="!isChromatic" class="flex flex-col gap-2 px-4 pt-3 pb-8">
       <div class="flex items-center justify-between gap-2">
         <SelectButton
           v-model="mode"
@@ -306,39 +345,97 @@ async function install() {
             <span>{{ option.label }}</span>
           </template>
         </SelectButton>
-        <Button
-          icon="pi pi-volume-up"
-          label="Ascolta"
-          size="small"
-          severity="secondary"
-          text
-          @click="playReference"
-        />
+        <Button icon="pi pi-volume-up" label="Ascolta" size="small" severity="secondary" text @click="playReference" />
       </div>
-      <StringRow :strings="strings" :active="activeString" :status="stringStatus" :live="tuner.fresh.value" @select="selectString" />
-      <p class="text-center text-xs text-surface-500">
-        {{
-          mode === 'auto'
-            ? 'Riconosce da solo la corda che suoni. Tocca una corda per bloccarla.'
-            : 'Accorda la corda selezionata. Tocca "Ascolta" per sentire la nota.'
-        }}
-      </p>
+      <StringRow
+        :strings="strings"
+        :active="activeString"
+        :status="stringStatus"
+        :live="tuner.fresh.value"
+        @select="selectString"
+      />
     </section>
-    <p v-else class="text-center text-xs text-surface-500">
+    <p v-else class="px-4 pt-3 pb-8 text-center text-xs text-[var(--tn-muted)]">
       Modalità cromatica: mostra la nota più vicina a quella suonata.
     </p>
 
-    <div class="mt-auto flex justify-center">
-      <Button
-        v-if="tuner.listening.value"
-        label="Ferma"
-        icon="pi pi-stop-circle"
-        severity="secondary"
-        text
-        @click="tuner.stop"
-      />
-    </div>
+    <!-- Barra inferiore -->
+    <nav
+      class="grid grid-cols-3 items-end border-t border-[var(--tn-chip-line)] bg-[var(--tn-bar)] px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+      aria-label="Comandi"
+    >
+      <button type="button" class="flex flex-col items-center gap-1 py-1 text-[11px] text-[var(--tn-muted)]" @click="instrumentOpen = true">
+        <i class="pi pi-th-large text-lg" />
+        Strumento
+      </button>
+      <button
+        type="button"
+        class="flex flex-col items-center gap-1 text-[11px] font-medium"
+        :aria-label="tuner.listening.value ? 'Ferma accordatore' : 'Avvia accordatore'"
+        @click="toggleListening"
+      >
+        <span
+          class="-mt-7 flex size-14 items-center justify-center rounded-full border-4 border-[var(--tn-bar)] text-xl transition-all"
+          :class="tuner.listening.value ? 'bg-[var(--tn-green)] text-black' : 'bg-[var(--tn-text)] text-[var(--tn-bg)]'"
+          :style="
+            tuner.listening.value
+              ? { boxShadow: `0 0 0 ${2 + Math.round(tuner.level.value * 10)}px var(--tn-green-dim)` }
+              : undefined
+          "
+        >
+          <i :class="tuner.starting.value ? 'pi pi-spin pi-spinner' : tuner.listening.value ? 'pi pi-microphone' : 'pi pi-microphone'" />
+        </span>
+        <span :class="tuner.listening.value ? 'text-[var(--tn-green)]' : 'text-[var(--tn-text)]'">
+          {{ tuner.listening.value ? 'In ascolto' : 'Accorda' }}
+        </span>
+      </button>
+      <button type="button" class="flex flex-col items-center gap-1 py-1 text-[11px] text-[var(--tn-muted)]" @click="settingsOpen = true">
+        <i class="pi pi-sliders-h text-lg" />
+        Impostazioni
+      </button>
+    </nav>
   </div>
+
+  <!-- Strumento e accordatura -->
+  <Drawer v-model:visible="instrumentOpen" header="Strumento" position="bottom" class="!h-auto max-h-[85dvh]">
+    <div class="mx-auto flex max-w-md flex-col gap-5 pb-4">
+      <div class="grid grid-cols-3 gap-2">
+        <button
+          v-for="i in INSTRUMENTS"
+          :key="i.id"
+          type="button"
+          class="flex flex-col items-center gap-1 rounded-xl border px-2 py-3 text-xs transition-colors"
+          :class="
+            i.id === instrumentId
+              ? 'border-[var(--tn-text)] bg-[var(--tn-chip)] font-semibold'
+              : 'border-[var(--tn-chip-line)] text-[var(--tn-muted)]'
+          "
+          @click="chooseInstrument(i.id)"
+        >
+          <span class="text-xl" aria-hidden="true">{{ i.icon }}</span>
+          {{ i.label }}
+        </button>
+      </div>
+
+      <div v-if="tuningOptions.length" class="flex flex-col gap-1">
+        <span class="mb-1 text-sm font-medium">Accordatura</span>
+        <button
+          v-for="t in tuningOptions"
+          :key="t.value"
+          type="button"
+          class="flex items-center justify-between rounded-xl border px-3 py-2.5 text-left transition-colors"
+          :class="t.value === tuning?.id ? 'border-[var(--tn-text)] bg-[var(--tn-chip)]' : 'border-[var(--tn-chip-line)]'"
+          @click="chooseTuning(t.value)"
+        >
+          <span class="flex flex-col">
+            <span class="text-sm font-medium">{{ t.label }}</span>
+            <span class="font-readout text-[11px] text-[var(--tn-muted)]">{{ t.notes }}</span>
+          </span>
+          <i v-if="t.value === tuning?.id" class="pi pi-check text-[var(--tn-green)]" />
+        </button>
+      </div>
+    </div>
+  </Drawer>
 
   <!-- Impostazioni -->
   <Drawer v-model:visible="settingsOpen" header="Impostazioni" position="bottom" class="!h-auto">
@@ -382,20 +479,14 @@ async function install() {
         <ToggleSwitch v-model="dark" input-id="dark" />
       </div>
 
-      <Button
-        label="Azzera corde accordate"
-        icon="pi pi-refresh"
-        severity="secondary"
-        outlined
-        @click="resetTuned"
-      />
+      <Button label="Azzera corde accordate" icon="pi pi-refresh" severity="secondary" outlined @click="resetTuned" />
     </div>
   </Drawer>
 
   <!-- Aggiornamento PWA -->
   <div
     v-if="needRefresh"
-    class="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl border border-surface-200 bg-surface-0 p-3 shadow-xl dark:border-surface-700 dark:bg-surface-800"
+    class="fixed inset-x-4 bottom-[max(5.5rem,env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl border border-[var(--tn-chip-line)] bg-[var(--tn-chip)] p-3 shadow-xl"
   >
     <span class="text-sm">È disponibile una nuova versione.</span>
     <div class="flex gap-1">
