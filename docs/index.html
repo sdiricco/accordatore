@@ -124,17 +124,17 @@
 
   <section id="features">
     <h2>Just tune.</h2>
-    <p class="kicker">Pick your instrument, play a string, follow the needle.</p>
+    <p class="kicker">Pick your instrument, play a string, follow the bar.</p>
     <div class="grid">
       <div class="card"><h3>Eight instruments, 23 tunings</h3><p>Guitar (6 and 7 strings), 4- and 5-string bass, ukulele, violin, mandolin and banjo. Standard, Drop D, DADGAD, open tunings, low G, baritone and more. Chromatic mode for anything else.</p></div>
       <div class="card"><h3>Finds the string by itself</h3><p>In automatic mode it picks the string closest to what you play and stays on it. Tap a string to lock it and tune that one only.</p></div>
       <div class="card"><h3>No octave jumps</h3><p>On low strings a phone hears the second harmonic louder than the note itself. The detector checks for that and reports the real note, not the one an octave up.</p></div>
-      <div class="card"><h3>A steady needle</h3><p>Readings are filtered before they reach the needle, and a new note has to be confirmed before it replaces the old one. A string wobbling by ±6 cents moves the needle by about ±2.</p></div>
+      <div class="card"><h3>Reads like a hardware tuner</h3><p>A big note name with its neighbours, an LED bar from −50 to +50 cents that turns green when you are in tune, the cents in large digits and a chromatic ruler sliding under a fixed line. Dark and light theme.</p></div>
+      <div class="card"><h3>A steady bar</h3><p>Readings are filtered before they reach the display, and a new note has to be confirmed before it replaces the old one. A string wobbling by ±6 cents moves the bar by about ±2.</p></div>
       <div class="card"><h3>Follows the note as it fades</h3><p>A new note needs a clear, loud signal; a note already playing is followed until it dies away, even when it gets quiet. The last reading stays on screen, dimmed, for a few seconds.</p></div>
       <div class="card"><h3>Every string at a glance</h3><p>Each string shows how far off it was last time you played it. It gets a tick when it stays within ±5 cents, and loses it if it drifts again.</p></div>
       <div class="card"><h3>Your pitch, your names</h3><p>Calibrate A4 from 415 to 466 Hz, with one-tap 432, 440 and 442. Note names as Do Re Mi or C D E. Prefer tuning by ear? Tap Ascolta to hear the target note.</p></div>
-      <div class="card"><h3>Works offline</h3><p>After the first visit everything is cached, the WebAssembly module included. Install it to the home screen and it opens like any other app. The screen stays on while you tune.</p></div>
-      <div class="card"><h3>Nothing leaves your phone</h3><p>The microphone is analysed on the device. No audio is sent anywhere, there is no account and no tracking.</p></div>
+      <div class="card"><h3>Offline and private</h3><p>After the first visit everything is cached, the WebAssembly module included, and it installs to the home screen like any other app. The microphone is analysed on the device: no audio is sent anywhere, no account, no tracking.</p></div>
     </div>
   </section>
 
@@ -153,7 +153,7 @@
       <span>YIN in Rust / WASM</span><i>→</i>
       <span>Octave check</span><i>→</i>
       <span>Stabiliser</span><i>→</i>
-      <span>Needle and strings</span>
+      <span>Display and strings</span>
     </div>
     <p class="caption" style="margin-top:14px">The browser's echo cancellation, noise suppression and automatic gain are switched off: they are made for voice and bend the pitch. The search range follows the instrument, which rules out most wrong octaves before the detector even starts. Timings and accuracy come from synthetic test signals.</p>
   </section>
@@ -191,7 +191,7 @@
     <ul class="honest">
       <li><strong>The interface is in Italian.</strong> Note names can be switched to C D E, but labels and hints stay in Italian for now.</li>
       <li><strong>Phone microphones are weak on very low notes.</strong> For the low E of a bass or the low B of a 5-string, hold the phone close to the instrument.</li>
-      <li><strong>The numbers above come from synthetic signals.</strong> A real room, a cheap microphone and old strings add their own noise; expect the needle to move a little more.</li>
+      <li><strong>The numbers above come from synthetic signals.</strong> A real room, a cheap microphone and old strings add their own noise; expect the bar to move a little more.</li>
       <li><strong>No custom tunings</strong> and no strobe mode yet.</li>
       <li><strong>On iPhone</strong> there is no vibration when a string is ticked: Safari does not support it.</li>
       <li><strong>This is a young project</strong>, built to tune the instruments at home. Bug reports are very welcome.</li>
